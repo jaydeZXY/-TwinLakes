@@ -71,13 +71,14 @@ pytest -q                          # deterministic env + counterfactual checks
 python -m causal_commons.run_demo  # offline mock policy, writes two figures
 ```
 
-Real LLM agents (implement the `make_anthropic_brain` extension point first; uses
-your own key; many calls per run, so it defaults to the cheapest current model):
+Real LLM agents via OpenRouter (one key reaches many model families; many calls
+per run, so it defaults to a cheap model):
 
 ```bash
 uv pip install -e ".[real]"
-export ANTHROPIC_API_KEY=sk-...
-python -m causal_commons.run_demo --real --model claude-haiku-4-5 --seeds 4
+export OPENROUTER_API_KEY=sk-or-...
+python -m causal_commons.run_demo --real --model openai/gpt-4o-mini --seeds 2
+# put a real reasoning model on the reasoning arm, e.g. --model deepseek/deepseek-r1
 ```
 
 Outputs:

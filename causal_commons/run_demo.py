@@ -99,14 +99,15 @@ def experiment_reasoner_freeride(cfg, brain, seed, branch_round=3, target_agent=
 def main():
     ap = argparse.ArgumentParser(description="Causal Commons — randomized-intervention layer on a commons sim")
     ap.add_argument("--real", action="store_true",
-                    help="use the Anthropic API (needs ANTHROPIC_API_KEY); default is the offline mock policy")
-    ap.add_argument("--model", default=DEFAULT_MODEL, help=f"model id for --real (default {DEFAULT_MODEL})")
+                    help="use real LLM agents via OpenRouter (needs OPENROUTER_API_KEY); default is the offline mock policy")
+    ap.add_argument("--model", default=DEFAULT_MODEL,
+                    help=f"OpenRouter model slug for --real (default {DEFAULT_MODEL})")
     ap.add_argument("--seeds", type=int, default=8, help="number of seeds for the aggregate experiment")
     args = ap.parse_args()
 
     cfg = EnvConfig()
     os.makedirs(RESULTS, exist_ok=True)
-    brain = make_brain("anthropic", args.model) if args.real else make_brain("mock")
+    brain = make_brain("openrouter", args.model) if args.real else make_brain("mock")
     seeds = list(range(args.seeds))
 
     mode = f"REAL ({args.model})" if args.real else "mock"

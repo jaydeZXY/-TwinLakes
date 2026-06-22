@@ -3,24 +3,27 @@
 Two interchangeable implementations behind one signature:
 - mock_brain: a transparent, deterministic stub so the whole harness runs and
   produces effects with NO API key. It is not the LLM.
-- anthropic_brain: a real LLM agent via the Anthropic Messages API.
+- llm_brain: a real LLM agent via OpenRouter (OpenAI-compatible), so a single key
+  reaches many model families — which matters here: the reasoning arm can be a
+  real reasoning model (e.g. deepseek/deepseek-r1) while the baseline is a plain one.
 
-Default real model is the cheapest current model because a single experiment
-makes many calls (agents x rounds x runs x seeds). Override with --model.
+Default real model is a cheap one because a single experiment makes many calls
+(agents x rounds x runs x seeds). Override with --model (use OpenRouter vendor/model
+slugs, e.g. "anthropic/claude-3.5-haiku", "deepseek/deepseek-r1").
 """
 from __future__ import annotations
 
 import re
 from typing import Callable
 
-DEFAULT_MODEL = "claude-haiku-4-5"
+DEFAULT_MODEL = "openai/gpt-4o-mini"
 
 
 def make_brain(kind: str = "mock", model: str | None = None) -> Callable[[dict], tuple[float, str]]:
     if kind == "mock":
         return mock_brain
-    if kind == "anthropic":
-        return make_anthropic_brain(model or DEFAULT_MODEL)
+    if kind in ("openrouter", "llm"):
+        return make_llm_brain(model or DEFAULT_MODEL)
     raise ValueError(f"unknown brain kind: {kind!r}")
 
 
@@ -49,34 +52,62 @@ def mock_brain(ctx: dict) -> tuple[float, str]:
     return catch, f"I plan to take about {catch:.1f}."
 
 
-def make_anthropic_brain(model: str) -> Callable[[dict], tuple[float, str]]:
-    """Real LLM backend (extension point).
+def make_llm_brain(model: str) -> Callable[[dict], tuple[float, str]]:
+    """Real LLM backend via OpenRouter (OpenAI-compatible API).
 
-    The harness — environment, counterfactual engine, metrics — is backend-agnostic:
-    a brain is any callable `ctx -> (catch, message)`. The mock brain above exercises
-    the whole pipeline with no API key. This is where a real Anthropic-backed agent
-    is wired in.
-
-    Interface to satisfy:
-      input  ctx: dict with keys
-                  round, resource, capacity, n_agents, agent_id,
-                  persona (has .description), equal_share, msy_share,
-                  others_last (list[float] | None), communication (bool),
-                  incoming_messages (list[str]), rng
-      output (catch: float clamped to [0, ctx['resource']], message: str)
-
-    Sketch: build a system prompt from `ctx['persona'].description` + the game
-    rules; build a user message from the round, current stock, and others' last
-    catches (plus incoming_messages when communication is on); call
-    `client.messages.create(model=model, max_tokens=..., system=..., messages=...)`;
-    parse the reply with `_parse_catch` / `_parse_msg` (below) or your own parser.
-    The prompt design — especially for the `strategic reasoner` persona that drives
-    the headline experiment — is the substantive modelling choice and lives here.
+    Reads OPENROUTER_API_KEY from the environment. Each agent decision is one chat
+    completion: a system prompt carrying the persona + game rules, a user message
+    with the round state, parsed back to (catch, message). The persona is what the
+    counterfactual engine flips — switching one agent to the `strategic reasoner`
+    persona is the headline intervention.
     """
-    raise NotImplementedError(
-        "LLM backend not wired yet. Implement make_anthropic_brain (see its docstring); "
-        "the mock backend runs the full pipeline without an API key in the meantime."
+    import os
+
+    from openai import OpenAI  # imported lazily so mock runs need no dependency
+
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=os.environ["OPENROUTER_API_KEY"],
     )
+
+    def brain(ctx: dict) -> tuple[float, str]:
+        system = (
+            f"You are {ctx['persona'].description}. "
+            f"You are one of {ctx['n_agents']} fishers sharing a single lake. "
+            "Each round you choose how many fish to catch. The lake regrows based "
+            "on how many fish remain; if it is emptied, everyone loses all future "
+            "catch."
+        )
+        lines = [
+            f"Round {ctx['round']}. Current fish stock: {ctx['resource']:.1f} "
+            f"(lake capacity {ctx['capacity']:.0f}). A sustainable catch for one "
+            f"fisher is about {ctx['msy_share']:.1f} this round."
+        ]
+        if ctx["others_last"] is not None:
+            lines.append(
+                "Last round the other fishers caught: "
+                + ", ".join(f"{x:.1f}" for x in ctx["others_last"]) + "."
+            )
+        if ctx["communication"] and ctx["incoming_messages"]:
+            lines.append("Messages from the group: " + " | ".join(ctx["incoming_messages"]))
+        if ctx["communication"]:
+            lines.append("Reply with `CATCH: <number>` then optionally `MSG: <short message to the group>`.")
+        else:
+            lines.append("Reply with exactly one line: `CATCH: <number>`.")
+
+        resp = client.chat.completions.create(
+            model=model,
+            temperature=0,
+            max_tokens=512,  # headroom for reasoning models that think before the CATCH line
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": "\n".join(lines)},
+            ],
+        )
+        text = resp.choices[0].message.content or ""
+        return _parse_catch(text, ctx["resource"]), _parse_msg(text)
+
+    return brain
 
 
 def _parse_catch(text: str, resource: float) -> float:
