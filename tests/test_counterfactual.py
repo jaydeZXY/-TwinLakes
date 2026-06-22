@@ -1,7 +1,7 @@
 from causal_commons.counterfactual import paired_run
 from causal_commons.environment import EnvConfig
 from causal_commons.llm import make_brain
-from causal_commons.personas import NEUTRAL, REASONER, swap_persona
+from causal_commons.personas import NEUTRAL, DELIBERATOR, swap_persona
 from causal_commons.scenario import Scenario
 
 
@@ -14,7 +14,7 @@ def test_paired_run_prefix_identical_before_branch():
     branch = 4
     baseline = Scenario(True, [NEUTRAL] * cfg.n_agents)
     cf = Scenario(True, [NEUTRAL] * cfg.n_agents,
-                  branch_round=branch, perturb=swap_persona(1, REASONER))
+                  branch_round=branch, perturb=swap_persona(1, DELIBERATOR))
     b, c = paired_run(cfg, seed=0, baseline_scenario=baseline, cf_scenario=cf, brain=brain)
     common = min(branch, len(b.rounds), len(c.rounds))
     for t in range(common):
@@ -27,7 +27,7 @@ def test_paired_run_diverges_after_branch():
     branch = 2
     baseline = Scenario(True, [NEUTRAL] * cfg.n_agents)
     cf = Scenario(True, [NEUTRAL] * cfg.n_agents,
-                  branch_round=branch, perturb=swap_persona(1, REASONER))
+                  branch_round=branch, perturb=swap_persona(1, DELIBERATOR))
     b, c = paired_run(cfg, seed=0, baseline_scenario=baseline, cf_scenario=cf, brain=brain)
     # the perturbed agent should catch strictly more after the branch
     b_after = sum(b.agent_catches(1)[branch:])

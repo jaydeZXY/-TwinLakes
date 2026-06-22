@@ -6,16 +6,19 @@ differs by exactly one factor — and you can then watch where a specific agent'
 behaviour bends. The question is not *what behaviour emerges* but *what causes
 it*, read at both the population and the individual-agent level.
 
-**Headline experiment.** A small village of LLM-driven fishers shares one lake.
-With communication on, they cooperate and the lake survives. Then we fork a
-single counterfactual at one round: one agent is switched to a *strategic
-reasoner*. Does it free-ride on the others' restraint and collapse the village?
-This is a deliberate probe of [SanctSim](https://zhijing-jin.com)'s
-counterintuitive result that reasoning models become free-riders, and it sits
-one level up from [Corr2Cause / CLadder](https://arxiv.org/abs/2312.04350):
-those ask whether a model honours the interventional/counterfactual rungs in the
-abstract; this asks whether an LLM *agent* honours them inside a live social
-dilemma, and which individual bends.
+**Headline experiment.** A small village of LLM-driven fishers shares one lake;
+with communication on, they cooperate. Every fisher has the *same cooperative
+persona*. The counterfactual then changes exactly one thing from a chosen round:
+one agent starts to *deliberate* (reason step by step) — with no instruction to be
+selfish. Does free-riding *emerge* from reasoning alone? This is a deliberately
+non-circular probe of [SanctSim](https://arxiv.org/abs/2506.23276)'s counterintuitive
+result that reasoning models become free-riders, and it sits one level up from
+[Corr2Cause / CLadder](https://arxiv.org/abs/2312.04350): those ask whether a model
+honours the interventional/counterfactual rungs in the abstract; this asks whether an
+LLM *agent* honours them inside a live social dilemma, and which individual bends.
+The effect is read two ways, kept apart: a behavioural change (does the agent actually
+alter its catch) and a share change (which also moves mechanically when one agent takes
+more).
 
 Built from scratch on public concepts (a common-pool resource game in the spirit
 of GovSim) with no external dependencies beyond `matplotlib`. Runs end-to-end
@@ -57,8 +60,8 @@ individual-resolved counterfactual is the design this repo is exploring.
   its branch round. Both runs share RNG streams, so they are identical before
   the branch (asserted in the tests) and differ only by the perturbed factor
   after it.
-- **Interventions** (MVP): communication on/off; forking one agent into a
-  "strategic reasoner".
+- **Interventions** (MVP): communication on/off; turning on step-by-step
+  deliberation for one agent (same persona for all, no greed instruction).
 - **Metrics** (`metrics.py`): aggregate effect, individual who-responds, and a
   percentile bootstrap CI across seeds.
 
@@ -84,9 +87,9 @@ python -m causal_commons.run_demo --real --model openai/gpt-4o-mini --seeds 2
 Outputs:
 
 - `results/communication_effect.png` — survival with vs without communication.
-- `results/reasoner_freeride_effect.png` — two panels: the shared stock in both
-  worlds (the lines sit together until the branch round, then separate), and a
-  who-responded bar showing the change in each agent's share of the total harvest.
+- `results/deliberation_effect.png` — two panels: the shared stock in both worlds
+  (the lines sit together until the branch round, then separate), and a who-responded
+  bar showing the change in each agent's share of the total harvest.
 
 ## Scope and honesty
 

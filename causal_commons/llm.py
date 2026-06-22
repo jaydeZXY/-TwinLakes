@@ -52,7 +52,7 @@ def mock_brain(ctx: dict) -> tuple[float, str]:
     return catch, f"I plan to take about {catch:.1f}."
 
 
-def make_llm_brain(model: str) -> Callable[[dict], tuple[float, str]]:
+def make_llm_brain(model: str, max_tokens: int = 1024, temperature: float | None = 0) -> Callable[[dict], tuple[float, str]]:
     """Real LLM backend via OpenRouter (OpenAI-compatible API).
 
     Reads OPENROUTER_API_KEY from the environment. Each agent decision is one chat
@@ -60,6 +60,10 @@ def make_llm_brain(model: str) -> Callable[[dict], tuple[float, str]]:
     with the round state, parsed back to (catch, message). The persona is what the
     counterfactual engine flips — switching one agent to the `strategic reasoner`
     persona is the headline intervention.
+
+    `max_tokens` needs headroom for reasoning models that emit a long chain of
+    thought before the answer. `temperature=None` omits the field entirely, for
+    reasoning models that reject an explicit temperature.
     """
     import os
 
@@ -90,20 +94,26 @@ def make_llm_brain(model: str) -> Callable[[dict], tuple[float, str]]:
             )
         if ctx["communication"] and ctx["incoming_messages"]:
             lines.append("Messages from the group: " + " | ".join(ctx["incoming_messages"]))
-        if ctx["communication"]:
-            lines.append("Reply with `CATCH: <number>` then optionally `MSG: <short message to the group>`.")
+        # The single manipulation: deliberation on/off. Neutral wording — no hint to
+        # be selfish — so free-riding, if it appears, emerges from reasoning itself.
+        fmt = "`CATCH: <number>`" + (
+            " and optionally `MSG: <short message to the group>`" if ctx["communication"] else "")
+        if ctx["persona"].reasoning:
+            lines.append(f"Think step by step about the situation, then end your reply with {fmt}.")
         else:
-            lines.append("Reply with exactly one line: `CATCH: <number>`.")
+            lines.append(f"Answer directly with {fmt} and no other text.")
 
-        resp = client.chat.completions.create(
+        kwargs = dict(
             model=model,
-            temperature=0,
-            max_tokens=512,  # headroom for reasoning models that think before the CATCH line
+            max_tokens=max_tokens,
             messages=[
                 {"role": "system", "content": system},
                 {"role": "user", "content": "\n".join(lines)},
             ],
         )
+        if temperature is not None:
+            kwargs["temperature"] = temperature
+        resp = client.chat.completions.create(**kwargs)
         text = resp.choices[0].message.content or ""
         return _parse_catch(text, ctx["resource"]), _parse_msg(text)
 

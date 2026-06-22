@@ -1,0 +1,6 @@
+# reasoner comparison | fork Carmen -> reasoner at round 3 | rounds=8 seed=0
+deepseek/deepseek-v4-pro: survival 8->8 | reasoner share +3.2pp | end stock 47->43 | cf_collapsed=False
+deepseek/deepseek-r1: survival 8->8 | reasoner share +2.7pp | end stock 53->47 | cf_collapsed=False
+openai/gpt-5.2: survival 8->8 | reasoner share +5.4pp | end stock 49->42 | cf_collapsed=False
+google/gemini-3.1-pro-preview: survival 8->8 | reasoner share +8.4pp | end stock 48->42 | cf_collapsed=False
+# done
