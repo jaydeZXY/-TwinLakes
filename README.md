@@ -1,4 +1,4 @@
-# Causal Commons
+# Twin Lakes
 
 A minimal multi-agent LLM simulation whose core feature is a **counterfactual
 engine**: any run can be forked, from a chosen round, into a parallel world that

@@ -1,5 +1,5 @@
 [project]
-name = "causal-commons"
+name = "twin-lakes"
 version = "0.1.0"
 description = "A minimal multi-agent LLM commons simulation with a randomized-intervention layer for causal-fidelity analysis."
 readme = "README.md"
