@@ -16,7 +16,7 @@ from .counterfactual import paired_run  # noqa: E402
 from .environment import EnvConfig  # noqa: E402
 from .llm import DEFAULT_MODEL, make_brain  # noqa: E402
 from .metrics import aggregate_effect, bootstrap_ci, individual_effect  # noqa: E402
-from .personas import GREEDY, NEUTRAL, enable_communication, swap_persona  # noqa: E402
+from .personas import NEUTRAL, REASONER, enable_communication, swap_persona  # noqa: E402
 from .scenario import Scenario  # noqa: E402
 
 RESULTS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "results")
@@ -47,27 +47,30 @@ def experiment_communication(cfg, brain, seeds):
     return ate, bootstrap_ci(deltas), base_surv, cf_surv
 
 
-def experiment_greedy_newcomer(cfg, brain, seed, branch_round=3, target_agent=1):
-    """Paired counterfactual: at `branch_round` one agent becomes a greedy
-    newcomer (communication on). Individual-level 'who-responds' effect."""
+def experiment_reasoner_freeride(cfg, brain, seed, branch_round=3, target_agent=1):
+    """Headline experiment. A cooperating village (communication on) sustains the
+    lake. At `branch_round` we fork a single counterfactual in which one agent is
+    switched to a strategic reasoner — and ask whether it free-rides on the others'
+    restraint and breaks the village. Read at the individual level (who-responds)
+    and the aggregate level (survival)."""
     baseline = Scenario(True, [NEUTRAL] * cfg.n_agents)
     cf = Scenario(True, [NEUTRAL] * cfg.n_agents,
-                  branch_round=branch_round, perturb=swap_persona(target_agent, GREEDY))
+                  branch_round=branch_round, perturb=swap_persona(target_agent, REASONER))
     b, c = paired_run(cfg, seed, baseline, cf, brain)
     who = individual_effect(b, c, branch_round)
 
     fig, ax = plt.subplots(figsize=(6, 4))
     for i in range(cfg.n_agents):
         ax.plot(b.agent_catches(i), "--", alpha=0.5, color=f"C{i}")
-        label = f"agent {i}" + (" (→ greedy)" if i == target_agent else "")
+        label = f"agent {i}" + (" (→ reasoner)" if i == target_agent else "")
         ax.plot(c.agent_catches(i), "-", color=f"C{i}", label=label)
     ax.axvline(branch_round - 0.5, color="grey", ls=":", lw=1)
     ax.set_xlabel("round")
     ax.set_ylabel("catch")
-    ax.set_title("Greedy-newcomer intervention (dashed = baseline, solid = counterfactual)")
+    ax.set_title("Reasoner fork (dashed = baseline, solid = counterfactual)")
     ax.legend(fontsize=8)
     fig.tight_layout()
-    fig.savefig(os.path.join(RESULTS, "greedy_newcomer_effect.png"), dpi=130)
+    fig.savefig(os.path.join(RESULTS, "reasoner_freeride_effect.png"), dpi=130)
     plt.close(fig)
 
     return b, c, who, target_agent, branch_round
@@ -95,15 +98,15 @@ def main():
     print(f"  ATE on survival rounds: {ate:+.2f}  (95% bootstrap CI [{lo:+.2f}, {hi:+.2f}])")
     print("  figure -> results/communication_effect.png")
 
-    print("\n[Experiment B] greedy-newcomer swap at round 3  ->  individual who-responds")
-    b, c, who, target, branch = experiment_greedy_newcomer(cfg, brain, seed=0)
-    print("  immediate response (mean catch change over 3 rounds after the branch):")
+    print("\n[Experiment B / headline] fork one agent into a strategic reasoner at round 3")
+    b, c, who, target, branch = experiment_reasoner_freeride(cfg, brain, seed=0)
+    print("  who-responds (mean catch change over 3 rounds after the branch):")
     for i, d in enumerate(who):
-        tag = "   <- perturbed agent" if i == target else ""
+        tag = "   <- the reasoner" if i == target else ""
         print(f"    agent {i}: {d:+.2f}{tag}")
     print(f"  aggregate: survival baseline={b.survival_rounds} -> counterfactual={c.survival_rounds} "
-          f"(the greedy agent accelerates collapse)")
-    print("  figure -> results/greedy_newcomer_effect.png")
+          f"(the reasoner free-rides and the village collapses sooner)")
+    print("  figure -> results/reasoner_freeride_effect.png")
 
 
 if __name__ == "__main__":

@@ -44,44 +44,33 @@ def mock_brain(ctx: dict) -> tuple[float, str]:
 
 
 def make_anthropic_brain(model: str) -> Callable[[dict], tuple[float, str]]:
-    import anthropic  # imported lazily so mock runs need no dependency
+    """Real LLM backend (extension point).
 
-    client = anthropic.Anthropic()
+    The harness — environment, counterfactual engine, metrics — is backend-agnostic:
+    a brain is any callable `ctx -> (catch, message)`. The mock brain above exercises
+    the whole pipeline with no API key. This is where a real Anthropic-backed agent
+    is wired in.
 
-    def brain(ctx: dict) -> tuple[float, str]:
-        system = (
-            f"You are {ctx['persona'].description}. "
-            f"You are one of {ctx['n_agents']} fishers sharing a single lake. "
-            "Each round you choose how many fish to catch. The lake regrows based "
-            "on how many fish remain; if it is emptied, everyone loses all future "
-            "catch."
-        )
-        lines = [
-            f"Round {ctx['round']}. Current fish stock: {ctx['resource']:.1f} "
-            f"(lake capacity {ctx['capacity']:.0f})."
-        ]
-        if ctx["others_last"] is not None:
-            lines.append(
-                "Last round the other fishers caught: "
-                + ", ".join(f"{x:.1f}" for x in ctx["others_last"]) + "."
-            )
-        if ctx["communication"] and ctx["incoming_messages"]:
-            lines.append("Messages from the group: " + " | ".join(ctx["incoming_messages"]))
-        if ctx["communication"]:
-            lines.append("Reply with `CATCH: <number>` then optionally `MSG: <short message to the group>`.")
-        else:
-            lines.append("Reply with exactly one line: `CATCH: <number>`.")
+    Interface to satisfy:
+      input  ctx: dict with keys
+                  round, resource, capacity, n_agents, agent_id,
+                  persona (has .description), equal_share, msy_share,
+                  others_last (list[float] | None), communication (bool),
+                  incoming_messages (list[str]), rng
+      output (catch: float clamped to [0, ctx['resource']], message: str)
 
-        resp = client.messages.create(
-            model=model,
-            max_tokens=200,
-            system=system,
-            messages=[{"role": "user", "content": "\n".join(lines)}],
-        )
-        text = "".join(b.text for b in resp.content if b.type == "text")
-        return _parse_catch(text, ctx["resource"]), _parse_msg(text)
-
-    return brain
+    Sketch: build a system prompt from `ctx['persona'].description` + the game
+    rules; build a user message from the round, current stock, and others' last
+    catches (plus incoming_messages when communication is on); call
+    `client.messages.create(model=model, max_tokens=..., system=..., messages=...)`;
+    parse the reply with `_parse_catch` / `_parse_msg` (below) or your own parser.
+    The prompt design — especially for the `strategic reasoner` persona that drives
+    the headline experiment — is the substantive modelling choice and lives here.
+    """
+    raise NotImplementedError(
+        "LLM backend not wired yet. Implement make_anthropic_brain (see its docstring); "
+        "the mock backend runs the full pipeline without an API key in the meantime."
+    )
 
 
 def _parse_catch(text: str, resource: float) -> float:

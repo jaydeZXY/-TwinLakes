@@ -1,14 +1,26 @@
 # Causal Commons
 
-A minimal multi-agent LLM simulation with a **randomized-intervention layer**.
-A small society of LLM-driven fishers shares one lake; the question this repo
-asks is not *what behaviour emerges* but *what causes it* — measured by paired
-counterfactual runs at both the population and the individual-agent level.
+A minimal multi-agent LLM simulation whose core feature is a **counterfactual
+engine**: any run can be forked, from a chosen round, into a parallel world that
+differs by exactly one factor — and you can then watch where a specific agent's
+behaviour bends. The question is not *what behaviour emerges* but *what causes
+it*, read at both the population and the individual-agent level.
 
-Built from scratch on public concepts (a common-pool resource game in the
-spirit of GovSim) with no external dependencies beyond `matplotlib`. Runs
-end-to-end with **no API key** in an offline mock mode, and with real LLM agents
-when you provide one.
+**Headline experiment.** A small village of LLM-driven fishers shares one lake.
+With communication on, they cooperate and the lake survives. Then we fork a
+single counterfactual at one round: one agent is switched to a *strategic
+reasoner*. Does it free-ride on the others' restraint and collapse the village?
+This is a deliberate probe of [SanctSim](https://zhijing-jin.com)'s
+counterintuitive result that reasoning models become free-riders, and it sits
+one level up from [Corr2Cause / CLadder](https://arxiv.org/abs/2312.04350):
+those ask whether a model honours the interventional/counterfactual rungs in the
+abstract; this asks whether an LLM *agent* honours them inside a live social
+dilemma, and which individual bends.
+
+Built from scratch on public concepts (a common-pool resource game in the spirit
+of GovSim) with no external dependencies beyond `matplotlib`. Runs end-to-end
+with **no API key** in an offline mock mode; the real LLM backend is a single
+extension point (`make_anthropic_brain`).
 
 ## Why
 
@@ -45,8 +57,8 @@ individual-resolved counterfactual is the design this repo is exploring.
   its branch round. Both runs share RNG streams, so they are identical before
   the branch (asserted in the tests) and differ only by the perturbed factor
   after it.
-- **Interventions** (MVP): communication on/off; swapping one agent's persona
-  to a "greedy newcomer".
+- **Interventions** (MVP): communication on/off; forking one agent into a
+  "strategic reasoner".
 - **Metrics** (`metrics.py`): aggregate effect, individual who-responds, and a
   percentile bootstrap CI across seeds.
 
@@ -59,8 +71,8 @@ pytest -q                          # deterministic env + counterfactual checks
 python -m causal_commons.run_demo  # offline mock policy, writes two figures
 ```
 
-Real LLM agents (uses your own key; many calls per run, so it defaults to the
-cheapest current model):
+Real LLM agents (implement the `make_anthropic_brain` extension point first; uses
+your own key; many calls per run, so it defaults to the cheapest current model):
 
 ```bash
 uv pip install -e ".[real]"
@@ -71,7 +83,7 @@ python -m causal_commons.run_demo --real --model claude-haiku-4-5 --seeds 4
 Outputs:
 
 - `results/communication_effect.png` — survival with vs without communication.
-- `results/greedy_newcomer_effect.png` — per-agent catch trajectories, baseline
+- `results/reasoner_freeride_effect.png` — per-agent catch trajectories, baseline
   vs counterfactual, with the branch round marked.
 
 ## Scope and honesty
