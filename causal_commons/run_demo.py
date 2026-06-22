@@ -126,8 +126,16 @@ def main():
     for i, d in enumerate(share):
         tag = "   <- the reasoner" if i == target else ""
         print(f"    {names[i]:<8} {d:+.1f}{tag}")
-    print(f"  aggregate: survival baseline={b.survival_rounds} -> counterfactual={c.survival_rounds} "
-          f"(the reasoner free-rides and the village collapses sooner)")
+    ds = c.survival_rounds - b.survival_rounds
+    final_b, final_c = b.resource_series()[-1], c.resource_series()[-1]
+    if ds < 0:
+        verdict = f"the reasoner breaks cooperation: the village collapses {-ds} round(s) sooner"
+    elif share[target] > 0.5:
+        verdict = (f"the reasoner captures a larger share (+{share[target]:.1f} pp) and draws the stock "
+                   f"down (end {final_b:.0f} -> {final_c:.0f}), but cooperation holds within the horizon")
+    else:
+        verdict = "little measurable effect"
+    print(f"  aggregate: survival baseline={b.survival_rounds} -> counterfactual={c.survival_rounds}  ({verdict})")
     print("  figure -> results/reasoner_freeride_effect.png")
 
 
