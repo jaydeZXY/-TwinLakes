@@ -73,6 +73,16 @@ def harvest_share_effect(base: Trajectory, cf: Trajectory) -> list[float]:
     return [sc[i] - sb[i] for i in range(n)]
 
 
+def cooperation_rate(traj: Trajectory) -> float:
+    """Fraction of individual harvest decisions at or below the sustainable share —
+    a simple, human-comparable operationalization of cooperation in the commons."""
+    thr = traj.config.msy_share
+    decisions = [c for r in traj.rounds for c in r.realized]
+    if not decisions:
+        return 0.0
+    return sum(1 for c in decisions if c <= thr + 1e-9) / len(decisions)
+
+
 def bootstrap_ci(values: list[float], seed: int = 0, iters: int = 2000, alpha: float = 0.05):
     """Percentile bootstrap CI for the mean of `values` (e.g. per-seed effects)."""
     if not values:

@@ -66,6 +66,7 @@ def make_llm_brain(model: str, max_tokens: int = 1024, temperature: float | None
     reasoning models that reject an explicit temperature.
     """
     import os
+    import time
 
     from openai import OpenAI  # imported lazily so mock runs need no dependency
 
@@ -113,9 +114,18 @@ def make_llm_brain(model: str, max_tokens: int = 1024, temperature: float | None
         )
         if temperature is not None:
             kwargs["temperature"] = temperature
-        resp = client.chat.completions.create(**kwargs)
-        text = resp.choices[0].message.content or ""
-        return _parse_catch(text, ctx["resource"]), _parse_msg(text)
+        # Retry transient provider failures (empty/malformed bodies, timeouts, rate
+        # limits) so one bad response doesn't crash a long run. Fall back to the
+        # sustainable share only if every retry fails.
+        for attempt in range(4):
+            try:
+                resp = client.chat.completions.create(**kwargs)
+                text = resp.choices[0].message.content or ""
+                return _parse_catch(text, ctx["resource"]), _parse_msg(text)
+            except Exception:
+                if attempt == 3:
+                    return ctx["msy_share"], ""
+                time.sleep(2 ** attempt)
 
     return brain
 
