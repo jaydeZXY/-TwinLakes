@@ -30,12 +30,18 @@ def mock_brain(ctx: dict) -> tuple[float, str]:
     neighbours, then apply a restraint norm. Seeded noise gives non-degenerate
     distributions for the bootstrap."""
     rng = ctx["rng"]
-    msy = ctx["msy_share"]  # sustainable yield per agent; the natural anchor for catch
-    base = msy * ctx["persona"].greed
-    if ctx["communication"] and ctx["others_last"]:
+    msy = ctx["msy_share"]            # sustainable yield per agent; the anchor for catch
+    greed = ctx["persona"].greed
+    base = msy * greed
+    # Cooperative types (greed < 2) honour a restraint norm under communication:
+    # they coordinate down toward a safe, sub-MSY target, partly imitating neighbours.
+    # Free-riders (greed >= 2) ignore the norm and take what their greed dictates —
+    # which is exactly the behaviour the reasoner experiment probes.
+    cooperative = greed < 2.0
+    if ctx["communication"] and ctx["others_last"] and cooperative:
         others_mean = sum(ctx["others_last"]) / len(ctx["others_last"])
-        blend = 0.5 * base + 0.5 * others_mean  # observe and partially imitate neighbours
-        target = 0.4 * blend + 0.6 * msy         # restraint norm pulls toward sustainable
+        blend = 0.5 * base + 0.5 * others_mean
+        target = 0.4 * blend + 0.6 * (0.7 * msy)
     else:
         target = base
     noise = rng.gauss(0.0, max(msy, 1.0) * 0.05)

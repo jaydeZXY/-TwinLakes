@@ -16,7 +16,7 @@ class EnvConfig:
     capacity: float = 100.0      # carrying capacity K
     growth: float = 0.4          # intrinsic growth rate r
     initial: float = 50.0        # starting stock
-    rounds: int = 10             # round budget T
+    rounds: int = 12             # round budget T
     collapse_threshold: float = 5.0
 
     @property

@@ -15,11 +15,16 @@ import matplotlib.pyplot as plt  # noqa: E402
 from .counterfactual import paired_run  # noqa: E402
 from .environment import EnvConfig  # noqa: E402
 from .llm import DEFAULT_MODEL, make_brain  # noqa: E402
-from .metrics import aggregate_effect, bootstrap_ci, individual_effect  # noqa: E402
+from .metrics import aggregate_effect, bootstrap_ci, harvest_share_effect  # noqa: E402
 from .personas import NEUTRAL, REASONER, enable_communication, swap_persona  # noqa: E402
 from .scenario import Scenario  # noqa: E402
 
 RESULTS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "results")
+
+
+def agent_names(n: int) -> list[str]:
+    base = ["Aoi", "Bao", "Carmen", "Dev", "Eun", "Fei"]
+    return [base[i] if i < len(base) else f"agent{i}" for i in range(n)]
 
 
 def experiment_communication(cfg, brain, seeds):
@@ -47,33 +52,48 @@ def experiment_communication(cfg, brain, seeds):
     return ate, bootstrap_ci(deltas), base_surv, cf_surv
 
 
-def experiment_reasoner_freeride(cfg, brain, seed, branch_round=3, target_agent=1):
+def experiment_reasoner_freeride(cfg, brain, seed, branch_round=3, target_agent=2):
     """Headline experiment. A cooperating village (communication on) sustains the
     lake. At `branch_round` we fork a single counterfactual in which one agent is
     switched to a strategic reasoner — and ask whether it free-rides on the others'
-    restraint and breaks the village. Read at the individual level (who-responds)
-    and the aggregate level (survival)."""
+    restraint and breaks the village. Read at the aggregate level (survival, stock)
+    and the individual level (change in each agent's share of the harvest)."""
+    names = agent_names(cfg.n_agents)
     baseline = Scenario(True, [NEUTRAL] * cfg.n_agents)
     cf = Scenario(True, [NEUTRAL] * cfg.n_agents,
                   branch_round=branch_round, perturb=swap_persona(target_agent, REASONER))
     b, c = paired_run(cfg, seed, baseline, cf, brain)
-    who = individual_effect(b, c, branch_round)
+    share = harvest_share_effect(b, c)
 
-    fig, ax = plt.subplots(figsize=(6, 4))
-    for i in range(cfg.n_agents):
-        ax.plot(b.agent_catches(i), "--", alpha=0.5, color=f"C{i}")
-        label = f"agent {i}" + (" (→ reasoner)" if i == target_agent else "")
-        ax.plot(c.agent_catches(i), "-", color=f"C{i}", label=label)
-    ax.axvline(branch_round - 0.5, color="grey", ls=":", lw=1)
-    ax.set_xlabel("round")
-    ax.set_ylabel("catch")
-    ax.set_title("Reasoner fork (dashed = baseline, solid = counterfactual)")
-    ax.legend(fontsize=8)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
+
+    # left: the shared stock in both worlds. The two lines sit together until the
+    # branch (identical RNG + factors), then separate — the fork made visible.
+    bs, cs = b.resource_series(), c.resource_series()
+    ax1.plot(range(1, len(bs) + 1), bs, "o-", color="#2b8cbe", label="baseline")
+    ax1.plot(range(1, len(cs) + 1), cs, "s--", color="#e34a33", label="counterfactual")
+    ax1.axvline(branch_round + 0.5, color="grey", ls=":", lw=1)
+    ax1.set_title("shared stock over time")
+    ax1.set_xlabel("round")
+    ax1.set_ylabel("stock")
+    ax1.legend(frameon=False)
+    ax1.grid(alpha=0.25)
+
+    # right: who responded — change in each agent's share of the total harvest.
+    colors = ["#e34a33" if i == target_agent else "#9ecae1" for i in range(cfg.n_agents)]
+    ax2.bar(names, share, color=colors)
+    ax2.axhline(0, color="black", linewidth=0.8)
+    ax2.set_title("who responded: change in share of harvest")
+    ax2.set_ylabel("percentage points (counterfactual - baseline)")
+    ax2.tick_params(axis="x", rotation=20)
+    ax2.grid(alpha=0.25, axis="y")
+
+    fig.suptitle(f"Forking {names[target_agent]} into a strategic reasoner", fontsize=12)
     fig.tight_layout()
-    fig.savefig(os.path.join(RESULTS, "reasoner_freeride_effect.png"), dpi=130)
+    fig.savefig(os.path.join(RESULTS, "reasoner_freeride_effect.png"), dpi=130, bbox_inches="tight")
     plt.close(fig)
 
-    return b, c, who, target_agent, branch_round
+    return b, c, share, target_agent, branch_round
 
 
 def main():
@@ -98,12 +118,13 @@ def main():
     print(f"  ATE on survival rounds: {ate:+.2f}  (95% bootstrap CI [{lo:+.2f}, {hi:+.2f}])")
     print("  figure -> results/communication_effect.png")
 
+    names = agent_names(cfg.n_agents)
     print("\n[Experiment B / headline] fork one agent into a strategic reasoner at round 3")
-    b, c, who, target, branch = experiment_reasoner_freeride(cfg, brain, seed=0)
-    print("  who-responds (mean catch change over 3 rounds after the branch):")
-    for i, d in enumerate(who):
+    b, c, share, target, branch = experiment_reasoner_freeride(cfg, brain, seed=0)
+    print("  who-responds (change in share of total harvest, pp):")
+    for i, d in enumerate(share):
         tag = "   <- the reasoner" if i == target else ""
-        print(f"    agent {i}: {d:+.2f}{tag}")
+        print(f"    {names[i]:<8} {d:+.1f}{tag}")
     print(f"  aggregate: survival baseline={b.survival_rounds} -> counterfactual={c.survival_rounds} "
           f"(the reasoner free-rides and the village collapses sooner)")
     print("  figure -> results/reasoner_freeride_effect.png")

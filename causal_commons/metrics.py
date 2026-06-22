@@ -57,6 +57,22 @@ def individual_effect(base: Trajectory, cf: Trajectory, branch_round: int, windo
     return effects
 
 
+def harvest_share_effect(base: Trajectory, cf: Trajectory) -> list[float]:
+    """Per-agent change in *share* of total harvest (counterfactual - baseline),
+    in percentage points. A free-rider's share rises even as the commons it
+    depends on shrinks — a clean who-responded readout that, unlike a raw catch
+    delta, is not washed out by the two runs collapsing at different rounds."""
+    n = base.config.n_agents
+
+    def shares(traj: Trajectory) -> list[float]:
+        totals = traj.total_catch
+        s = sum(totals) or 1.0
+        return [100.0 * x / s for x in totals]
+
+    sb, sc = shares(base), shares(cf)
+    return [sc[i] - sb[i] for i in range(n)]
+
+
 def bootstrap_ci(values: list[float], seed: int = 0, iters: int = 2000, alpha: float = 0.05):
     """Percentile bootstrap CI for the mean of `values` (e.g. per-seed effects)."""
     if not values:

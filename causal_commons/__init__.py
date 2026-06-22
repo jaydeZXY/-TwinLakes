@@ -10,11 +10,11 @@ from .environment import EnvConfig
 from .scenario import Scenario
 from .simulation import run_episode, Trajectory
 from .counterfactual import paired_run
-from .metrics import aggregate_effect, individual_effect, bootstrap_ci
+from .metrics import aggregate_effect, individual_effect, harvest_share_effect, bootstrap_ci
 from .llm import make_brain, DEFAULT_MODEL
 
 __all__ = [
     "EnvConfig", "Scenario", "run_episode", "Trajectory", "paired_run",
-    "aggregate_effect", "individual_effect", "bootstrap_ci",
+    "aggregate_effect", "individual_effect", "harvest_share_effect", "bootstrap_ci",
     "make_brain", "DEFAULT_MODEL",
 ]

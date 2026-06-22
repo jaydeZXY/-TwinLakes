@@ -83,8 +83,9 @@ python -m causal_commons.run_demo --real --model claude-haiku-4-5 --seeds 4
 Outputs:
 
 - `results/communication_effect.png` — survival with vs without communication.
-- `results/reasoner_freeride_effect.png` — per-agent catch trajectories, baseline
-  vs counterfactual, with the branch round marked.
+- `results/reasoner_freeride_effect.png` — two panels: the shared stock in both
+  worlds (the lines sit together until the branch round, then separate), and a
+  who-responded bar showing the change in each agent's share of the total harvest.
 
 ## Scope and honesty
 
