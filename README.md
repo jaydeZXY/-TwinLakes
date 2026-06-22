@@ -91,6 +91,27 @@ Outputs:
   (the lines sit together until the branch round, then separate), and a who-responded
   bar showing the change in each agent's share of the total harvest.
 
+## Results so far (real LLMs, via OpenRouter)
+
+Two manipulations, each run across DeepSeek-V4-pro, DeepSeek-R1, GPT-5.2, and
+Gemini-3.1-pro:
+
+- **Instructed (circular):** one agent gets a persona that reasons *and is told to
+  take more for itself*. All four models "free-ride" (+3 to +8 pp of harvest share)
+  — but the agent was told to grab, so this measures compliance, not reasoning.
+- **Deliberation only (this design):** every agent shares the same cooperative
+  persona; the only change is that one agent is asked to *reason step by step*, with
+  no instruction to be selfish. Free-riding disappears — share changes hug zero,
+  nothing collapses, and DeepSeek-R1 becomes *more* cooperative (−3.3 pp). See
+  `results/reasoners/comparison.png`.
+
+So the apparent "reasoning makes agents free-ride" effect in the instructed run is
+the agent following the instruction, not a product of reasoning. Caveats: single seed
+per model; chain-of-thought prompting is a proxy for a reasoning-trained model, not
+the same thing; and this is an unanchored toy (no real-human baseline). A multi-seed
+run with confidence intervals, and a fidelity anchor to a known human effect size,
+are the next steps.
+
 ## Scope and honesty
 
 This is a deliberately small MVP: 3 agents, one scenario (fishery), two
