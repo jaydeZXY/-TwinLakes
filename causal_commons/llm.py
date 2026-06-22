@@ -9,7 +9,7 @@ Two interchangeable implementations behind one signature:
 
 Default real model is a cheap one because a single experiment makes many calls
 (agents x rounds x runs x seeds). Override with --model (use OpenRouter vendor/model
-slugs, e.g. "anthropic/claude-3.5-haiku", "deepseek/deepseek-r1").
+slugs, e.g. "openai/gpt-4o-mini", "deepseek/deepseek-r1").
 """
 from __future__ import annotations
 

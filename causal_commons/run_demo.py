@@ -1,7 +1,7 @@
 """One-command demo: two experiments, two figures, printed effect tables.
 
   python -m causal_commons.run_demo            # offline mock policy, no API key
-  python -m causal_commons.run_demo --real     # real LLM agents (needs ANTHROPIC_API_KEY)
+  python -m causal_commons.run_demo --real     # real LLM agents (needs OPENROUTER_API_KEY)
 """
 from __future__ import annotations
 

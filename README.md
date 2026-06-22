@@ -23,7 +23,7 @@ more).
 Built from scratch on public concepts (a common-pool resource game in the spirit
 of GovSim) with no external dependencies beyond `matplotlib`. Runs end-to-end
 with **no API key** in an offline mock mode; the real LLM backend is a single
-extension point (`make_anthropic_brain`).
+extension point (`make_llm_brain`).
 
 ## Why
 
