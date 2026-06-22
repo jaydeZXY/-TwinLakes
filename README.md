@@ -1,0 +1,91 @@
+# Causal Commons
+
+A minimal multi-agent LLM simulation with a **randomized-intervention layer**.
+A small society of LLM-driven fishers shares one lake; the question this repo
+asks is not *what behaviour emerges* but *what causes it* — measured by paired
+counterfactual runs at both the population and the individual-agent level.
+
+Built from scratch on public concepts (a common-pool resource game in the
+spirit of GovSim) with no external dependencies beyond `matplotlib`. Runs
+end-to-end with **no API key** in an offline mock mode, and with real LLM agents
+when you provide one.
+
+## Why
+
+LLM social simulations usually report *emergent* behaviour: run the society,
+observe what happens. That is an observational claim. Whether a stated driver
+(communication, a personality, an incentive) *causes* the observed outcome is a
+separate question that observation alone cannot answer.
+
+Causal Commons treats the simulation as something you can *intervene* on. It
+fixes the random seed and the decoding so a run is reproducible, then constructs
+a **counterfactual run that diverges at one chosen round by perturbing a single
+factor** and nothing else. The difference between the two trajectories is the
+causal effect of that factor. Crucially, the effect is read at two levels:
+
+- **aggregate** — survival time, total catch, the stock trajectory;
+- **individual** — how each specific agent's behaviour shifts after the branch
+  (an agent-level "who-responds").
+
+The individual level is the point. A population-level ablation tells you the
+society did better with communication; it cannot tell you *which* agent changed,
+or whether one injected actor propagated through the others. That paired,
+individual-resolved counterfactual is the design this repo is exploring.
+
+## What it does
+
+- **Environment** (`environment.py`): a fishery. Deterministic logistic
+  regrowth; collapse when the stock drops below a threshold. The environment
+  alone scores outcomes — no LLM is used as a judge.
+- **Agents** (`agents` via `llm.py`): each round an agent reads a short text
+  observation (stock, others' last catches, optional messages) and outputs a
+  catch (and, with communication on, a one-line message). Strict parsing.
+- **Scenario / counterfactual** (`scenario.py`, `counterfactual.py`): a baseline
+  scenario is constant; a counterfactual scenario applies one perturbation from
+  its branch round. Both runs share RNG streams, so they are identical before
+  the branch (asserted in the tests) and differ only by the perturbed factor
+  after it.
+- **Interventions** (MVP): communication on/off; swapping one agent's persona
+  to a "greedy newcomer".
+- **Metrics** (`metrics.py`): aggregate effect, individual who-responds, and a
+  percentile bootstrap CI across seeds.
+
+## Run it
+
+```bash
+uv venv && source .venv/bin/activate
+uv pip install -e ".[dev]"        # matplotlib + pytest
+pytest -q                          # deterministic env + counterfactual checks
+python -m causal_commons.run_demo  # offline mock policy, writes two figures
+```
+
+Real LLM agents (uses your own key; many calls per run, so it defaults to the
+cheapest current model):
+
+```bash
+uv pip install -e ".[real]"
+export ANTHROPIC_API_KEY=sk-...
+python -m causal_commons.run_demo --real --model claude-haiku-4-5 --seeds 4
+```
+
+Outputs:
+
+- `results/communication_effect.png` — survival with vs without communication.
+- `results/greedy_newcomer_effect.png` — per-agent catch trajectories, baseline
+  vs counterfactual, with the branch round marked.
+
+## Scope and honesty
+
+This is a deliberately small MVP: 3 agents, one scenario (fishery), two
+interventions, ~10 rounds, a few seeds. The bundled `mock` policy is a
+transparent stub, *not* the LLM — it exists so the harness is testable and
+reproducible without an API key; the printed effects in mock mode reflect that
+stub, not model behaviour. Real model behaviour is what `--real` measures.
+
+With real LLM agents, decoding is the residual source of stochasticity that the
+fixed seed cannot remove; the paired branch-and-perturb design still isolates
+the intervention, and repeating across seeds quantifies the spread.
+
+## License
+
+MIT © 2026 Jayde Zhang
